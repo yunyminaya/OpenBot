@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, BrowserType, Page, Request } from "playwright-core";
@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/generated/models/models.zod";
 import { personBody } from "./accounts-api";
 import { still } from "./page-still";
+import { test } from "./renderer-crash";
 
 /**
  * Settings → General → AI model changes the AI connection in the app, with OpenBot running.
@@ -305,12 +306,12 @@ async function open(
     reducedMotion: "reduce",
   });
   page.on("pageerror", (error) => console.error(error));
-  const inter = join(packageDir("@fontsource-variable/inter"), "files");
+  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
   await page.route(`${ORIGIN}/**`, (route) => {
     const where = new URL(route.request().url()).pathname;
     if (where === "/screens.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
-    const font = join(inter, where.split("/").pop() ?? "");
+    const font = join(figtree, where.split("/").pop() ?? "");
     if (where.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     if (where.startsWith("/api/")) {

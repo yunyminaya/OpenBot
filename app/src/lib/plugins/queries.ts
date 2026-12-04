@@ -115,6 +115,9 @@ export function grantedPluginsOf(grants: readonly BotGrant[]): GrantedPlugins {
 export const pluginKeys = {
   all: ["plugins"] as const,
   forAgent: (agentId: string) => ["plugins", "for-agent", agentId] as const,
+  /** Under {@link pluginKeys.forAgent}, so anything that refreshes a Bot's grants refreshes these. */
+  skillsForAgent: (agentId: string) =>
+    ["plugins", "for-agent", agentId, { kind: "skill" }] as const,
   connections: () => ["plugins", "connections"] as const,
   sharedConnection: (serverId: string) =>
     ["plugins", "shared-connection", serverId] as const,
@@ -134,8 +137,9 @@ export const pluginKeys = {
 export type PluginConnection = {
   serverId: string;
   /**
-   * Whether the credential behind this row has been withdrawn or deleted, present only on a HELD
-   * row — a brokered one keeps no secret here, so it has no equivalent question.
+   * Whether the credential behind this row has been withdrawn or deleted. On a brokered row, whether
+   * the app's account behind it is expired or gone at the vendor, as a Bot's call or the vendor's own
+   * listing found: the row stands, and the app reads Reconnect rather than Connected.
    *
    * A ROW IS NOT ACCESS. Revoking a credential leaves this row pointing at it, and reconnecting
    * moves `credential_id` and `updated_at` without touching `connected_at`, so the presence of a
@@ -143,8 +147,7 @@ export type PluginConnection = {
    * again. Anything drawing the word "connected" has to read this; anything listing the apps
    * somebody has ever connected does not.
    *
-   * Undefined on a brokered row and on any shape written before this existed, and the absence
-   * reads as not revoked.
+   * Undefined on any shape written before this existed, and the absence reads as not revoked.
    */
   revoked?: boolean;
   /** What the vendor actually granted, which is not always what was asked for. Empty for brokered. */
@@ -256,16 +259,21 @@ export type PluginConnections = {
 
 /**
  * One of the person's own connections as listConnections answers it, in the shape the screens
- * read: a held row carries `revoked`, a row the app keeps carries what its last check found.
+ * read: every row carries `revoked`, and a row the app keeps carries what its last check found.
+ *
+ * `revoked` ON A BROKERED ROW TOO. It is how the server says the app's account is expired or gone
+ * at the vendor. Dropped here for a brokered row, Apps read Connected over an account the vendor
+ * called EXPIRED (reported in dogfooding), with the Reconnect card in the conversation beside it.
  */
-function personalRow(connection: Connection): PluginConnection {
+export function personalRow(connection: Connection): PluginConnection {
   return {
     serverId: connection.appId,
     scope: connection.scope ?? "",
     connectedAt: connection.connectedAt,
     holder: "person",
+    revoked: connection.revoked,
     ...(connection.check === null
-      ? { revoked: connection.revoked }
+      ? {}
       : {
           verified: connection.check.verified,
           verifiedAt: connection.check.verifiedAt,
@@ -377,13 +385,34 @@ export function connectionSiblingsQueryOptions(serverId: string) {
 }
 
 /**
- * Polled grant snapshot for what the active Bot should be offered; call-time checks still enforce.
+ * How long a Bot's grants, once read, are taken as they stand: coming back to the window within this
+ * asks nothing, and after it asks once.
+ */
+const GRANTS_FRESH_MS = 60_000;
+
+/**
+ * NOT POLLED. A Bot's grants change when somebody changes them, and every write that does
+ * (giving or taking an app, a skill, a Bot made) invalidates `pluginKeys.all`. Otherwise they are
+ * read when a screen first needs them and again when the person comes back to the window.
+ *
+ * It was polled every 15 seconds, every page of it. With the home page reading every Bot's grants,
+ * one browser in an organization of 29 to 47 Bots holding ~2,000 grants each asked 750 to 850
+ * times a minute while it sat there, and slowed OpenBot Cloud for everybody (2026-11-30).
+ */
+const NOT_POLLED = {
+  staleTime: GRANTS_FRESH_MS,
+  refetchOnWindowFocus: true,
+} as const;
+
+/**
+ * Everything one Bot holds now: its apps' actions and its skills, for its own page. Call-time
+ * checks still enforce what it may use. Not polled ({@link NOT_POLLED}).
  */
 export function agentPluginsQueryOptions(agentId: string) {
   return queryOptions({
     queryKey: pluginKeys.forAgent(agentId),
     enabled: agentId.length > 0,
-    refetchInterval: 15_000,
+    ...NOT_POLLED,
     queryFn: async ({ signal }): Promise<GrantedPlugins> => {
       const options = { signal, fallback: "Couldn't load this Bot's apps." };
       // Every grant the Bot holds, page after page, so a Bot given a whole large app is read whole.
@@ -397,6 +426,39 @@ export function agentPluginsQueryOptions(agentId: string) {
         return { items: page.grants, nextCursor: page.nextCursor };
       });
       return grantedPluginsOf(grants);
+    },
+  });
+}
+
+/** One skill a Bot holds, as a `/` command is drawn from it. */
+export type BotSkill = GrantedPlugins["skills"][number];
+
+/**
+ * The skills one Bot holds, and nothing else it was given: what a composer's `/` menu and a run's
+ * offer read.
+ *
+ * ASKED BY KIND. The home page reads this for every Bot in the roster. Read through
+ * {@link agentPluginsQueryOptions} it fetched every grant of every Bot (a Bot given a few large apps
+ * whole holds ~2,000 actions, twenty pages) to find a handful of skills. `kind=skill` answers just
+ * the skills, almost always on one page. Not polled ({@link NOT_POLLED}).
+ */
+export function agentSkillsQueryOptions(agentId: string) {
+  return queryOptions({
+    queryKey: pluginKeys.skillsForAgent(agentId),
+    enabled: agentId.length > 0,
+    ...NOT_POLLED,
+    queryFn: async ({ signal }): Promise<BotSkill[]> => {
+      const options = { signal, fallback: "Couldn't load this Bot's skills." };
+      const grants = await everyPage(async (cursor) => {
+        const page = await listBotGrants(
+          organizationId(),
+          agentId,
+          { kind: "skill", limit: 100, ...(cursor ? { cursor } : {}) },
+          options,
+        );
+        return { items: page.grants, nextCursor: page.nextCursor };
+      });
+      return grantedPluginsOf(grants).skills;
     },
   });
 }

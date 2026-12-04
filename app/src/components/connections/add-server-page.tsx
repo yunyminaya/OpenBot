@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageCard, PageShell } from "@/components/layout/page-shell";
+import { RefusalSaid } from "@/components/plugins/refusal-said";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -20,10 +21,14 @@ import { currentUserQueryOptions } from "@/lib/auth/queries";
 import { isOrganizationAdmin } from "@/lib/auth/roles";
 import { deploymentCapabilitiesQueryOptions } from "@/lib/deployment/queries";
 import { desktopShell } from "@/lib/desktop/shell";
+import { embedConfig } from "@/lib/embed/config";
+import { useConsentTab } from "@/lib/plugins/consent-tab";
 import { useAppsOpen } from "@/lib/enterprise/apps-open";
 import { setEnterpriseSettingMutationOptions } from "@/lib/enterprise/mutations";
 import { enterpriseOverviewQueryOptions } from "@/lib/enterprise/queries";
 import { type Failure, failureOf, failureSaid } from "@/lib/load-failure";
+import { type AdminName, withAdmins } from "@/lib/organizations/admin-names";
+import { useOrganizationAdmins } from "@/lib/organizations/queries";
 import {
   type AddServerFormValues,
   addServerFormSchema,
@@ -103,9 +108,22 @@ export function AddServerPage({
   const connect = useMutation(
     connectAccountMutationOptions(admin ? "admin" : "settings"),
   );
+  // Embedded in another app's page, the sign-in opens in a tab of its own (lib/plugins/consent-tab.ts).
+  const consent = useConsentTab();
   const approve = useMutation(setEnterpriseSettingMutationOptions(queryClient));
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [signingIn, setSigningIn] = useState<string | null>(null);
+  /*
+   * WHO A MEMBER GOES TO, where this page tells them only an admin can take the step: adding a
+   * server while apps are locked down, or giving the key a server needs. Read only then, and never
+   * for an admin, who is never told to ask one.
+   */
+  const admins = useOrganizationAdmins(
+    !personal &&
+      me != null &&
+      !isOrganizationAdmin(me.role) &&
+      (!mayAdd || refusal?.code === "needs-key"),
+  );
 
   async function signIn(serverId: string, title: string) {
     setSigningIn(title);
@@ -113,6 +131,7 @@ export function AddServerPage({
     try {
       start = await connect.mutateAsync(serverId);
     } catch (thrown) {
+      consent.drop();
       setSigningIn(null);
       // Added, and the sign-in could not start: its page says so and offers Connect again.
       setRefusal({
@@ -123,6 +142,7 @@ export function AddServerPage({
       return;
     }
     if (!start || !("authorizationUrl" in start)) {
+      consent.drop();
       await openServer(serverId);
       return;
     }
@@ -133,7 +153,13 @@ export function AddServerPage({
     if (desktopShell()) {
       await openServer(serverId);
     }
-    window.location.href = start.authorizationUrl;
+    /*
+     * Embedded in another app's page, the sign-in opens in the tab claimed on the press, and this
+     * page goes on to the server's page, where the connection shows once the person is back
+     * (lib/plugins/consent-tab.ts).
+     */
+    consent.go(start.authorizationUrl);
+    if (embedConfig()) await openServer(serverId);
   }
 
   async function submit(value: AddServerFormValues) {
@@ -147,6 +173,7 @@ export function AddServerPage({
       ...(tokenHeader ? { tokenHeader } : {}),
     });
     if (!outcome.added) {
+      consent.drop();
       setRefusal(outcome);
       return;
     }
@@ -154,6 +181,7 @@ export function AddServerPage({
       await signIn(outcome.server.id, outcome.server.title);
       return;
     }
+    consent.drop();
     await added(outcome.server.id);
   }
 
@@ -171,19 +199,25 @@ export function AddServerPage({
 
   /** The admin's own step for a refused address: put it on the allowlist, then add it. */
   async function approveAndAdd() {
-    const values = form.state.values;
-    const overview = await queryClient.fetchQuery(
-      enterpriseOverviewQueryOptions(),
-    );
-    const allowlist = overview.settings.mcpAllowlist;
-    await approve.mutateAsync({
-      key: "mcpAllowlist",
-      value: {
-        ...allowlist,
-        servers: [...allowlist.servers, values.url.trim()],
-      },
-    });
-    await submit(values);
+    // Claimed on the press, as the sign-in may come after approving and adding; let go once settled.
+    consent.claim();
+    try {
+      const values = form.state.values;
+      const overview = await queryClient.fetchQuery(
+        enterpriseOverviewQueryOptions(),
+      );
+      const allowlist = overview.settings.mcpAllowlist;
+      await approve.mutateAsync({
+        key: "mcpAllowlist",
+        value: {
+          ...allowlist,
+          servers: [...allowlist.servers, values.url.trim()],
+        },
+      });
+      await submit(values);
+    } finally {
+      consent.drop();
+    }
   }
 
   const busy = add.isPending || connect.isPending || approve.isPending;
@@ -193,8 +227,10 @@ export function AddServerPage({
       <PageShell backButton={back} title="Add custom MCP">
         <PageCard>
           <p className="text-sm" data-testid="add-server-admin-only">
-            Only an admin can add a server, because it's added for everyone in
-            the organization. Ask an admin to add it.
+            {withAdmins(
+              "Only an admin can add a server, because it's added for everyone in the organization. Ask an admin to add it.",
+              admins,
+            )}
           </p>
         </PageCard>
       </PageShell>
@@ -214,7 +250,9 @@ export function AddServerPage({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          void form.handleSubmit();
+          // Claimed on the press, as the sign-in may come after adding it; let go once it settles.
+          consent.claim();
+          void form.handleSubmit().finally(() => consent.drop());
         }}
       >
         <PageCard
@@ -390,6 +428,7 @@ export function AddServerPage({
           {refusal ? (
             <RefusalNotice
               admin={admin}
+              admins={admins}
               busy={busy}
               mayGiveKey={mayGiveKey}
               onApprove={() => void approveAndAdd()}
@@ -416,6 +455,7 @@ export function AddServerPage({
 function RefusalNotice({
   refusal,
   admin,
+  admins,
   mayGiveKey,
   busy,
   onApprove,
@@ -423,6 +463,8 @@ function RefusalNotice({
   refusal: Refusal;
   /** Opened from Admin's Apps page, so "Open it" opens the server's page there. */
   admin: boolean;
+  /** Who a member asks, named after a sentence telling them to (`withAdmins`). */
+  admins: readonly AdminName[];
   mayGiveKey: boolean;
   busy: boolean;
   onApprove: () => void;
@@ -430,8 +472,10 @@ function RefusalNotice({
   const sentence: Failure =
     refusal.code === "needs-key" && !mayGiveKey
       ? {
-          message:
+          message: withAdmins(
             "This server needs a key, and only an admin can add one. Ask an admin to add it.",
+            admins,
+          ),
         }
       : refusal.error;
   return (
@@ -440,7 +484,8 @@ function RefusalNotice({
       data-testid="add-server-refusal"
     >
       <p className="break-words text-destructive text-sm" role="alert">
-        {failureSaid(sentence)}
+        {/* The server's own refusal names the admins too, where it says the step is theirs. */}
+        <RefusalSaid error={sentence} />
       </p>
       {refusal.code === "not-approved" && mayGiveKey ? (
         <Button

@@ -12,14 +12,18 @@ paths:
       operationId: listRoutines
       summary: List routines
       description: Return one page of the caller's own routines, newest first. A
-        routine that runs a goal names it in goalId. A missing cursor starts at
-        the first page and nextCursor null ends the list.
+        routine that runs a goal names it in goalId. With botId, only that
+        Bot's. A server from before botId answers every routine, so a client
+        keeps its own check on each routine's botId. A missing cursor starts at
+        the first page and nextCursor null ends the list. One routine by its id
+        is getRoutine.
       security:
         - webSession: []
         - appOAuth:
             - routines:read
         - apiKey: []
       parameters:
+        - $ref: "#/components/parameters/BotFilter"
         - $ref: ./common.yaml#/components/parameters/Limit
         - $ref: ./common.yaml#/components/parameters/Cursor
       responses:
@@ -45,6 +49,8 @@ paths:
           $ref: ./common.yaml#/components/responses/Forbidden
         "404":
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -104,6 +110,8 @@ paths:
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -194,6 +202,8 @@ paths:
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         "502":
@@ -206,6 +216,46 @@ paths:
     parameters:
       - $ref: ./common.yaml#/components/parameters/OrganizationId
       - $ref: "#/components/parameters/RoutineId"
+    get:
+      tags:
+        - Routines
+      operationId: getRoutine
+      summary: Get a routine
+      description: Return one of the caller's routines as it stands now, with its
+        newest run in lastRun. lastRun with a null status is a run still going,
+        so a screen that follows its runs reads them while one is and stops
+        when none is. One that does not exist, or is somebody else's, is not
+        found.
+      security:
+        - webSession: []
+        - appOAuth:
+            - routines:read
+        - apiKey: []
+      responses:
+        "200":
+          description: The routine.
+          headers: *a1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoutineResponse"
+              examples:
+                answer:
+                  $ref: "#/components/examples/RoutineResponseExample"
+        "400":
+          $ref: ./common.yaml#/components/responses/InvalidRequest
+        "401":
+          $ref: ./common.yaml#/components/responses/Unauthenticated
+        "403":
+          $ref: ./common.yaml#/components/responses/Forbidden
+        "404":
+          $ref: "#/components/responses/RoutineNotFound"
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
+        "500":
+          $ref: ./common.yaml#/components/responses/ServerError
+        default:
+          $ref: ./common.yaml#/components/responses/UnexpectedError
     patch:
       tags:
         - Routines
@@ -258,6 +308,8 @@ paths:
           $ref: "#/components/responses/RoutineNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -293,6 +345,8 @@ paths:
           $ref: "#/components/responses/RoutineNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -337,6 +391,8 @@ paths:
           $ref: "#/components/responses/RoutineNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -382,6 +438,8 @@ paths:
           $ref: "#/components/responses/RoutineNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -431,6 +489,8 @@ paths:
           $ref: "#/components/responses/RoutineNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -475,6 +535,8 @@ paths:
           $ref: ./common.yaml#/components/responses/Forbidden
         "404":
           $ref: "#/components/responses/RoutineNotFound"
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -518,6 +580,8 @@ paths:
           $ref: ./common.yaml#/components/responses/Forbidden
         "404":
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -582,6 +646,8 @@ paths:
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
         "409":
           $ref: "#/components/responses/CheckInConflict"
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -636,6 +702,8 @@ paths:
           $ref: "#/components/responses/CheckInNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -670,6 +738,8 @@ paths:
           $ref: "#/components/responses/CheckInNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -717,6 +787,8 @@ paths:
           $ref: "#/components/responses/CheckInNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -731,15 +803,18 @@ paths:
       summary: List what check-ins found
       description: "Return one page of the open items the caller's Bots raised in
         their check-ins, newest first: what each is, why it was raised and where
-        the Bot read it. Starting or hiding an item takes it off this list. A
-        missing cursor starts at the first page and nextCursor null ends the
-        list."
+        the Bot read it. Starting or hiding an item takes it off this list. With
+        botId, only the items that Bot raised. A server from before botId
+        answers every Bot's, so a client keeps its own check on each item's
+        botId. A missing cursor starts at the first page and nextCursor null
+        ends the list."
       security:
         - webSession: []
         - appOAuth:
             - check-ins:read
         - apiKey: []
       parameters:
+        - $ref: "#/components/parameters/BotFilter"
         - $ref: ./common.yaml#/components/parameters/Limit
         - $ref: ./common.yaml#/components/parameters/Cursor
       responses:
@@ -761,6 +836,8 @@ paths:
           $ref: ./common.yaml#/components/responses/Forbidden
         "404":
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -809,6 +886,8 @@ paths:
           $ref: "#/components/responses/CheckInItemNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -863,6 +942,8 @@ paths:
           $ref: "#/components/responses/CheckInItemNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -907,6 +988,8 @@ paths:
           $ref: "#/components/responses/CheckInItemNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -959,6 +1042,8 @@ paths:
           $ref: ./common.yaml#/components/responses/AdminOnly
         "404":
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1000,6 +1085,8 @@ paths:
           $ref: ./common.yaml#/components/responses/Forbidden
         "404":
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1060,6 +1147,8 @@ paths:
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1113,6 +1202,8 @@ paths:
           $ref: "#/components/responses/GoalNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1147,6 +1238,8 @@ paths:
           $ref: "#/components/responses/GoalNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1190,6 +1283,8 @@ paths:
           $ref: "#/components/responses/GoalNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1232,6 +1327,8 @@ paths:
           $ref: "#/components/responses/GoalNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1275,6 +1372,8 @@ paths:
           $ref: "#/components/responses/GoalNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1321,6 +1420,8 @@ paths:
           $ref: "#/components/responses/GoalNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1364,6 +1465,8 @@ paths:
           $ref: ./common.yaml#/components/responses/Forbidden
         "404":
           $ref: "#/components/responses/GoalNotFound"
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1408,6 +1511,8 @@ paths:
           $ref: ./common.yaml#/components/responses/Forbidden
         "404":
           $ref: "#/components/responses/GoalNotFound"
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1465,6 +1570,8 @@ paths:
           $ref: "#/components/responses/GoalNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1525,6 +1632,8 @@ paths:
           $ref: "#/components/responses/GoalTriggerNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1558,6 +1667,8 @@ paths:
           $ref: "#/components/responses/GoalTriggerNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1601,6 +1712,8 @@ paths:
           $ref: "#/components/responses/GoalTriggerNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1645,6 +1758,8 @@ paths:
           $ref: "#/components/responses/GoalTriggerNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1687,6 +1802,8 @@ paths:
           $ref: ./common.yaml#/components/responses/Forbidden
         "404":
           $ref: "#/components/responses/GoalTriggerNotFound"
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1742,6 +1859,8 @@ paths:
           $ref: "#/components/responses/GoalTriggerNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1784,6 +1903,8 @@ paths:
           $ref: ./common.yaml#/components/responses/Forbidden
         "404":
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1836,6 +1957,8 @@ paths:
           $ref: ./common.yaml#/components/responses/OrganizationNotFound
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1874,6 +1997,8 @@ paths:
           $ref: "#/components/responses/GithubEventSourceNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1919,6 +2044,8 @@ paths:
           $ref: "#/components/responses/FollowUpNotFound"
         "409":
           $ref: ./common.yaml#/components/responses/IdempotencyConflict
+        "429":
+          $ref: ./common.yaml#/components/responses/TooManyRequests
         "500":
           $ref: ./common.yaml#/components/responses/ServerError
         default:
@@ -1990,6 +2117,15 @@ components:
       in: path
       required: true
       description: The follow-up's id.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+        pattern: \S
+    BotFilter:
+      name: botId
+      in: query
+      description: Only this Bot's. Every Bot's when absent.
       schema:
         type: string
         minLength: 1
@@ -3109,6 +3245,12 @@ components:
             - string
             - "null"
           description: What its newest run said, or null.
+        running:
+          type: boolean
+          description: Whether one of its runs is queued or running now. A screen that
+            follows its runs reads them while this is true and stops when it is
+            false. A run waiting on the person is not running. Absent from a
+            server that does not say, where a client reads the runs to know.
         subscriptions:
           type: array
           items:
@@ -4297,6 +4439,7 @@ components:
           status: active
           progress: ""
           lastResult: null
+          running: false
           subscriptions: []
           recurring: true
           endsWhenMet: false

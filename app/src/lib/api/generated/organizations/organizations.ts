@@ -41,6 +41,7 @@ import type {
   ListOrganizationMembersParams,
   ListOrganizationsHeaders,
   ListOrganizationsParams,
+  MemberStaysResponse,
   OrganizationConflictResponse,
   OrganizationInvitationConflictResponse,
   OrganizationInvitationPage,
@@ -62,6 +63,7 @@ import type {
   RemoveOrganizationMemberHeaders,
   SeatRequiredResponse,
   ServerErrorResponse,
+  TooManyRequestsResponse,
   UnauthenticatedResponse,
   UnexpectedErrorResponse,
   UpdateOrganizationHeaders,
@@ -165,6 +167,7 @@ export const getListOrganizationsQueryOptions = <
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -206,6 +209,7 @@ export type ListOrganizationsQueryError =
   | UnauthenticatedResponse
   | ForbiddenResponse
   | OrganizationNotFoundResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 
@@ -216,6 +220,7 @@ export function useListOrganizations<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -250,6 +255,7 @@ export function useListOrganizations<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -284,6 +290,7 @@ export function useListOrganizations<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -314,6 +321,7 @@ export function useListOrganizations<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -402,6 +410,7 @@ export const getCreateOrganizationMutationOptions = <
     | UnauthenticatedResponse
     | OrganizationNotAllowedResponse
     | OrganizationConflictResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | OrganizationNotCreatedResponse
     | UnexpectedErrorResponse,
@@ -450,6 +459,7 @@ export type CreateOrganizationMutationError =
   | UnauthenticatedResponse
   | OrganizationNotAllowedResponse
   | OrganizationConflictResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | OrganizationNotCreatedResponse
   | UnexpectedErrorResponse;
@@ -467,6 +477,7 @@ export const useCreateOrganization = <
     | UnauthenticatedResponse
     | OrganizationNotAllowedResponse
     | OrganizationConflictResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | OrganizationNotCreatedResponse
     | UnexpectedErrorResponse,
@@ -547,6 +558,7 @@ export const getListOrganizationMembersQueryOptions = <
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -597,6 +609,7 @@ export type ListOrganizationMembersQueryError =
   | UnauthenticatedResponse
   | ForbiddenResponse
   | OrganizationNotFoundResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 
@@ -607,6 +620,7 @@ export function useListOrganizationMembers<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -641,6 +655,7 @@ export function useListOrganizationMembers<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -675,6 +690,7 @@ export function useListOrganizationMembers<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -705,6 +721,7 @@ export function useListOrganizationMembers<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -798,6 +815,7 @@ export const getUpdateOrganizationMutationOptions = <
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
     | IdempotencyConflictResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -846,6 +864,7 @@ export type UpdateOrganizationMutationError =
   | AdminOnlyResponse
   | OrganizationNotFoundResponse
   | IdempotencyConflictResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 export type UpdateOrganizationMutationVariables = {
@@ -864,6 +883,7 @@ export const useUpdateOrganization = <
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
     | IdempotencyConflictResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -894,7 +914,7 @@ export const getDeleteOrganizationUrl = (organizationId: string) => {
 };
 
 /**
- * Delete the organization and what is in it. Nobody can work in it again: its Bots stop, its computers are removed, the API keys made in it stop working, and it leaves every member's list of organizations. Its members keep their accounts and their other organizations. Only an owner of this organization can. A person's own organization and `default` stay, and are refused. A repeated request with the same Idempotency-Key returns the first result.
+ * Delete the organization and what is in it. Nobody can work in it again: its Bots stop, its computers are removed, the API keys made in it stop working, and it leaves every member's list of organizations. Its members keep their accounts and their other organizations. Only an owner of this organization can. A person's own organization and `default` stay, and are refused. So is one where OpenBot has made a Windows computer for somebody, with 409, until an admin removes or forgets it: OpenBot would otherwise lose track of a VM that goes on running. A repeated request with the same Idempotency-Key returns the first result.
  * @summary Delete an organization
  */
 export const deleteOrganization = async (
@@ -940,6 +960,7 @@ export const getDeleteOrganizationMutationOptions = <
     | OwnerOnlyResponse
     | OrganizationNotFoundResponse
     | OrganizationStaysResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | OrganizationNotDeletedResponse
     | UnexpectedErrorResponse,
@@ -989,6 +1010,7 @@ export type DeleteOrganizationMutationError =
   | OwnerOnlyResponse
   | OrganizationNotFoundResponse
   | OrganizationStaysResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | OrganizationNotDeletedResponse
   | UnexpectedErrorResponse;
@@ -1007,6 +1029,7 @@ export const useDeleteOrganization = <
     | OwnerOnlyResponse
     | OrganizationNotFoundResponse
     | OrganizationStaysResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | OrganizationNotDeletedResponse
     | UnexpectedErrorResponse,
@@ -1097,6 +1120,7 @@ export const getUpdateOrganizationMemberMutationOptions = <
     | AdminOnlyResponse
     | PersonNotFoundResponse
     | OwnerStaysResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -1152,6 +1176,7 @@ export type UpdateOrganizationMemberMutationError =
   | AdminOnlyResponse
   | PersonNotFoundResponse
   | OwnerStaysResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 export type UpdateOrganizationMemberMutationVariables = {
@@ -1171,6 +1196,7 @@ export const useUpdateOrganizationMember = <
     | AdminOnlyResponse
     | PersonNotFoundResponse
     | OwnerStaysResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -1204,7 +1230,7 @@ export const getRemoveOrganizationMemberUrl = (
 };
 
 /**
- * End somebody's membership of the organization. An owner or an admin of it can remove anybody whose membership can end, and any such member can leave by naming themselves or `me`. The owner stays, so nobody leaves their own organization, and so does somebody this OpenBot's settings keep as an admin of it. The person keeps their account and their other organizations, and what they made here stays here. Removing somebody who is not a member answers the same as removing one.
+ * End somebody's membership of the organization. An owner or an admin of it can remove anybody whose membership can end, and any such member can leave by naming themselves or `me`. The owner stays, so nobody leaves their own organization, and so does somebody this OpenBot's settings keep as an admin of it. While OpenBot has made a Windows computer for the person in the organization, ending their membership, or leaving, is refused with 409 and the code WINDOWS_COMPUTER_STILL_THERE: an admin removes or forgets the computer first. The person keeps their account and their other organizations, and what they made here stays here. Removing somebody who is not a member answers the same as removing one.
  * @summary Remove a member, or leave an organization
  */
 export const removeOrganizationMember = async (
@@ -1253,7 +1279,8 @@ export const getRemoveOrganizationMemberMutationOptions = <
     | UnauthenticatedResponse
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
-    | OwnerStaysResponse
+    | MemberStaysResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -1306,7 +1333,8 @@ export type RemoveOrganizationMemberMutationError =
   | UnauthenticatedResponse
   | AdminOnlyResponse
   | OrganizationNotFoundResponse
-  | OwnerStaysResponse
+  | MemberStaysResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 export type RemoveOrganizationMemberMutationVariables = {
@@ -1324,7 +1352,8 @@ export const useRemoveOrganizationMember = <
     | UnauthenticatedResponse
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
-    | OwnerStaysResponse
+    | MemberStaysResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -1404,6 +1433,7 @@ export const getListOrganizationInvitationsQueryOptions = <
     | UnauthenticatedResponse
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -1454,6 +1484,7 @@ export type ListOrganizationInvitationsQueryError =
   | UnauthenticatedResponse
   | AdminOnlyResponse
   | OrganizationNotFoundResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 
@@ -1464,6 +1495,7 @@ export function useListOrganizationInvitations<
     | UnauthenticatedResponse
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -1498,6 +1530,7 @@ export function useListOrganizationInvitations<
     | UnauthenticatedResponse
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -1532,6 +1565,7 @@ export function useListOrganizationInvitations<
     | UnauthenticatedResponse
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -1562,6 +1596,7 @@ export function useListOrganizationInvitations<
     | UnauthenticatedResponse
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -1656,6 +1691,7 @@ export const getCreateOrganizationInvitationMutationOptions = <
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
     | OrganizationInvitationConflictResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -1711,6 +1747,7 @@ export type CreateOrganizationInvitationMutationError =
   | AdminOnlyResponse
   | OrganizationNotFoundResponse
   | OrganizationInvitationConflictResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 export type CreateOrganizationInvitationMutationVariables = {
@@ -1730,6 +1767,7 @@ export const useCreateOrganizationInvitation = <
     | AdminOnlyResponse
     | OrganizationNotFoundResponse
     | OrganizationInvitationConflictResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -1812,6 +1850,7 @@ export const getCancelOrganizationInvitationMutationOptions = <
     | UnauthenticatedResponse
     | AdminOnlyResponse
     | OrganizationOrInvitationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -1864,6 +1903,7 @@ export type CancelOrganizationInvitationMutationError =
   | UnauthenticatedResponse
   | AdminOnlyResponse
   | OrganizationOrInvitationNotFoundResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 export type CancelOrganizationInvitationMutationVariables = {
@@ -1881,6 +1921,7 @@ export const useCancelOrganizationInvitation = <
     | UnauthenticatedResponse
     | AdminOnlyResponse
     | OrganizationOrInvitationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -1911,7 +1952,7 @@ export const getGetOrganizationPlanUrl = (organizationId: string) => {
 };
 
 /**
- * Say whether this OpenBot needs an organization to be on a plan before its Bots run, and where this organization stands for the caller: on the free allowance with runs left, on the plan, behind on a payment, or needing a card. The free allowance is a number of runs each person gets, across every organization they are in, so freeRunsUsedPercent is the caller's own. An OpenBot that needs no plan (every self-hosted install and OpenBot Desktop) answers not_required. Any member can read it. addCardUrl is where an owner or an admin goes, in the browser, to add a card and start or keep the plan; it is null for everyone else.
+ * Say whether this OpenBot needs an organization to be on a plan before its Bots run, and where this organization stands for the caller: on the free allowance with runs left, on the plan, behind on a payment, or needing a card. The free allowance is a number of runs each person gets, across every organization they are in, so freeRunsUsedPercent and freeRunsUsed are the caller's own. An OpenBot that needs no plan (every self-hosted install and OpenBot Desktop) answers not_required. Any member can read it. addCardUrl is where an owner or an admin goes, in the browser, to add a card and start or keep the plan; it is null for everyone else.
  * @summary Read an organization's plan
  */
 export const getOrganizationPlan = async (
@@ -1938,6 +1979,7 @@ export const getGetOrganizationPlanQueryOptions = <
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -1983,6 +2025,7 @@ export type GetOrganizationPlanQueryError =
   | UnauthenticatedResponse
   | ForbiddenResponse
   | OrganizationNotFoundResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 
@@ -1993,6 +2036,7 @@ export function useGetOrganizationPlan<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2026,6 +2070,7 @@ export function useGetOrganizationPlan<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2059,6 +2104,7 @@ export function useGetOrganizationPlan<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2088,6 +2134,7 @@ export function useGetOrganizationPlan<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | OrganizationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2162,6 +2209,7 @@ export const getListInvitationsQueryOptions = <
     | InvalidRequestResponse
     | UnauthenticatedResponse
     | ForbiddenResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2199,6 +2247,7 @@ export type ListInvitationsQueryError =
   | InvalidRequestResponse
   | UnauthenticatedResponse
   | ForbiddenResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 
@@ -2208,6 +2257,7 @@ export function useListInvitations<
     | InvalidRequestResponse
     | UnauthenticatedResponse
     | ForbiddenResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2240,6 +2290,7 @@ export function useListInvitations<
     | InvalidRequestResponse
     | UnauthenticatedResponse
     | ForbiddenResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2272,6 +2323,7 @@ export function useListInvitations<
     | InvalidRequestResponse
     | UnauthenticatedResponse
     | ForbiddenResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2300,6 +2352,7 @@ export function useListInvitations<
     | InvalidRequestResponse
     | UnauthenticatedResponse
     | ForbiddenResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2356,6 +2409,7 @@ export const getGetInvitationQueryOptions = <
     | UnauthenticatedResponse
     | ForbiddenResponse
     | InvitationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2395,6 +2449,7 @@ export type GetInvitationQueryError =
   | UnauthenticatedResponse
   | ForbiddenResponse
   | InvitationNotFoundResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 
@@ -2404,6 +2459,7 @@ export function useGetInvitation<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | InvitationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2432,6 +2488,7 @@ export function useGetInvitation<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | InvitationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2460,6 +2517,7 @@ export function useGetInvitation<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | InvitationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2484,6 +2542,7 @@ export function useGetInvitation<
     | UnauthenticatedResponse
     | ForbiddenResponse
     | InvitationNotFoundResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
 >(
@@ -2562,6 +2621,7 @@ export const getAcceptInvitationMutationOptions = <
     | ForbiddenResponse
     | InvitationNotFoundResponse
     | InvitationNotWaitingResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -2610,6 +2670,7 @@ export type AcceptInvitationMutationError =
   | ForbiddenResponse
   | InvitationNotFoundResponse
   | InvitationNotWaitingResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 export type AcceptInvitationMutationVariables = {
@@ -2627,6 +2688,7 @@ export const useAcceptInvitation = <
     | ForbiddenResponse
     | InvitationNotFoundResponse
     | InvitationNotWaitingResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -2700,6 +2762,7 @@ export const getDeclineInvitationMutationOptions = <
     | ForbiddenResponse
     | InvitationNotFoundResponse
     | InvitationNotWaitingResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,
@@ -2748,6 +2811,7 @@ export type DeclineInvitationMutationError =
   | ForbiddenResponse
   | InvitationNotFoundResponse
   | InvitationNotWaitingResponse
+  | TooManyRequestsResponse
   | ServerErrorResponse
   | UnexpectedErrorResponse;
 export type DeclineInvitationMutationVariables = {
@@ -2765,6 +2829,7 @@ export const useDeclineInvitation = <
     | ForbiddenResponse
     | InvitationNotFoundResponse
     | InvitationNotWaitingResponse
+    | TooManyRequestsResponse
     | ServerErrorResponse
     | UnexpectedErrorResponse,
   TContext = unknown,

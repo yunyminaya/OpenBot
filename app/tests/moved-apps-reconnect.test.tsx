@@ -822,7 +822,7 @@ async function open(
     reducedMotion: "reduce",
   });
   page.on("pageerror", (error) => console.error(error));
-  const inter = join(packageDir("@fontsource-variable/inter"), "files");
+  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
   // Nothing leaves for another site: a vendor's page is an empty one.
   await page.context().route(
     (url) => url.origin !== ORIGIN && url.protocol.startsWith("http"),
@@ -832,7 +832,7 @@ async function open(
     const where = new URL(route.request().url()).pathname;
     if (where === "/app.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
-    const font = join(inter, where.split("/").pop() ?? "");
+    const font = join(figtree, where.split("/").pop() ?? "");
     if (where.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     if (where.startsWith("/api/")) {
@@ -1713,6 +1713,7 @@ describe.skipIf(!asked)("apps to reconnect after a move", () => {
   for (const engine of engines)
     test(`an OpenBot that takes no moves shows none of it, in ${engine}`, async () => {
       const server = new FakeServer(null);
+      server.connected.add("composio-gmail");
       const page = await open("/connections", server, engine);
       try {
         await page.locator('[data-testid="account-composio-gmail"]').waitFor();
@@ -1742,6 +1743,7 @@ describe.skipIf(!asked)("apps to reconnect after a move", () => {
   for (const engine of engines)
     test(`an OpenBot that isn't OpenBot Cloud is never asked for moves, on any page, in ${engine}`, async () => {
       const server = new FakeServer(null, "member", false);
+      server.connected.add("composio-gmail");
       const page = await open("/", server, engine);
       try {
         // Home, drawn in the frame that carries the reconnect bar, with every read it made answered.
@@ -1788,7 +1790,7 @@ describe.skipIf(!asked)("apps to reconnect after a move", () => {
             await page.goto(`${ORIGIN}/connections`);
             await page.locator("[data-moved-apps-notice]").waitFor();
             await page
-              .locator('[data-testid="account-composio-notion"]')
+              .locator('[data-testid="account-composio-gmail"]')
               .waitFor();
             expect(await measured(page)).toEqual(FINE);
             await shoot(page, "connections", engine, theme, window);
@@ -1796,7 +1798,7 @@ describe.skipIf(!asked)("apps to reconnect after a move", () => {
             server.imports = null;
             await page.reload();
             await page
-              .locator('[data-testid="account-composio-notion"]')
+              .locator('[data-testid="account-composio-gmail"]')
               .waitFor();
             await page.waitForTimeout(300);
             await shoot(page, "connections-before", engine, theme, window);

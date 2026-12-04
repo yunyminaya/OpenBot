@@ -98,7 +98,7 @@ variable to change:
 | Requirement | Why |
 | --- | --- |
 | `OPENBOT_SINGLE_USER=true` | Nobody signs in. Single-user mode is still refused on a public address. |
-| No `GOOGLE_OAUTH_*`, `MICROSOFT_OAUTH_*`, `OKTA_OAUTH_*` or `OPENBOT_ORGANIZATION_AUTH_URL` | There is no sign-in to configure. |
+| No `GOOGLE_OAUTH_*`, `MICROSOFT_OAUTH_*`, `OKTA_OAUTH_*`, `APPLE_OAUTH_*` or `OPENBOT_ORGANIZATION_AUTH_URL` | There is no sign-in to configure. |
 | `AGENT_COMPUTER_URL` set, and no `COMPUTER_SUPERVISOR_URL` or `COMPUTER_SANDBOX_NAMESPACE` | One computer, shared by every Bot. |
 
 ## What is fixed
@@ -143,7 +143,7 @@ desktop that will never answer. See `desktop/src-tauri/src/desktop_host_access.r
 
 ### Teach a Bot
 
-You can also teach a Bot a task in its own browser: take control of it and press **Record**. The recording goes to your
+You can also teach a Bot a task in its own browser: take control of it and press **Record** at the end of its address bar. The recording goes to your
 own Learning space. The team edition refuses Record on a computer its Bots share, because another
 Bot's shell could read the Recorder's connection there. Here every Bot on the one computer is yours,
 so `scripts/start.sh` and the desktop start it as yours (`COMPUTER_PERSON_ID`) and the server allows

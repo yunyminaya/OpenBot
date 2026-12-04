@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, BrowserType, Page, Request } from "playwright-core";
@@ -26,6 +26,7 @@ import {
 import { ListOrganizationsResponse } from "@/lib/api/generated/organizations/organizations.zod";
 import { personBody } from "./accounts-api";
 import { still } from "./page-still";
+import { test } from "./renderer-crash";
 
 /**
  * Connect your AI, on an OpenBot that provides no AI of its own (OpenBot Cloud).
@@ -947,7 +948,7 @@ async function open(
         desktop === true ? "null" : String(desktop.listens)
       }, ${DESKTOP_PORT})`,
     );
-  const inter = join(packageDir("@fontsource-variable/inter"), "files");
+  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
   // A provider's sign-in page, opened in a new tab: recorded, and never fetched from the provider.
   await page.context().route(
     (url) => url.origin !== ORIGIN,
@@ -960,7 +961,7 @@ async function open(
     const where = new URL(route.request().url()).pathname;
     if (where === "/screens.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
-    const font = join(inter, where.split("/").pop() ?? "");
+    const font = join(figtree, where.split("/").pop() ?? "");
     if (where.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     if (where.startsWith("/api/")) {
@@ -2254,7 +2255,7 @@ describe.skipIf(!asked)("Connect your AI on OpenBot Cloud", () => {
           expect(room).not.toBeNull();
           // Clear of the fade, and no further: the frame keeps the fade's height above the
           // buttons for every step, so a step adding room of its own doubles the gap. Within a
-          // pixel, for the sub-pixel sizes text is drawn at (styles.css scales it by 15/16).
+          // pixel, for the sub-pixel line heights of Tailwind's type scale.
           expect(room ?? -2).toBeGreaterThanOrEqual(-1);
           expect(room ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(8);
           if (shots) {

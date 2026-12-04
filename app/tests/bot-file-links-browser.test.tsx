@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, BrowserType } from "playwright-core";
 import { compile } from "tailwindcss";
 import { ATTACHMENT, FILE_NAME } from "./bot-file-links.data";
 import { still } from "./page-still";
+import { test } from "./renderer-crash";
 
 /**
  * A Bot's link to the file it sent downloads the file, in a real browser, and nothing in its words
@@ -143,12 +144,12 @@ async function open(engine: string, theme: Theme, width: number) {
     acceptDownloads: true,
   });
   page.on("pageerror", (error) => console.error(error));
-  const inter = join(packageDir("@fontsource-variable/inter"), "files");
+  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
   await page.route(`${ORIGIN}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/transcript.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
-    const font = join(inter, path.split("/").pop() ?? "");
+    const font = join(figtree, path.split("/").pop() ?? "");
     if (path.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     // The stored deck, as the server serves an attachment: its type, and its name to save it as.

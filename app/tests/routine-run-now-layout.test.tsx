@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, Page } from "playwright-core";
 import { compile } from "tailwindcss";
 import { still } from "./page-still";
+import { test } from "./renderer-crash";
 
 /**
  * Run now on a routine's page, in a real browser, in light and dark, wide and on a phone. Before
@@ -198,8 +199,9 @@ describe.skipIf(!asked)("Run now on a routine's page", () => {
           expect(await sideways(page)).toBe(false);
 
           await page.getByRole("button", { name: RUN_BUTTON }).click();
-          // The run the server started shows in Runs, with or without the page saying so.
-          await page.getByText("Running", { exact: true }).waitFor();
+          // The run the server started shows in Runs, with or without the page saying so, as
+          // "Running now" (#2704).
+          await page.getByText("Running now", { exact: true }).waitFor();
           if (!before)
             await page
               .getByRole("status")
@@ -208,6 +210,17 @@ describe.skipIf(!asked)("Run now on a routine's page", () => {
           await style(page);
           await shoot(page, `routine-run-now-after-${name}.png`);
           expect(await sideways(page)).toBe(false);
+          if (shots) {
+            // The page scrolls inside its column, so Runs is pictured on its own.
+            const runs = page.locator("section", {
+              has: page.getByRole("heading", { name: "Runs" }),
+            });
+            await runs.scrollIntoViewIfNeeded();
+            await still(page);
+            await runs.screenshot({
+              path: join(shots, `routine-run-now-runs-${name}.png`),
+            });
+          }
           if (before) return page.close();
 
           const seen = await page.evaluate(() => {
@@ -236,6 +249,27 @@ describe.skipIf(!asked)("Run now on a routine's page", () => {
           expect(seen.href).toBe("/channel/conversation-1");
           expect(seen.linkShown).toBe(true);
           expect(seen.inside).toBe(true);
+
+          // The run reads Manual under Runs. Run now is the button's word alone.
+          await page.getByText(/^Manual · /).waitFor();
+          const runNow = await page.evaluate(() => {
+            const button = [...document.querySelectorAll("button")].find(
+              (element) => element.textContent?.includes("Run now"),
+            );
+            const walker = document.createTreeWalker(
+              document.body,
+              NodeFilter.SHOW_TEXT,
+            );
+            const outside: string[] = [];
+            for (let node = walker.nextNode(); node; node = walker.nextNode())
+              if (
+                node.textContent?.includes("Run now") &&
+                !button?.contains(node)
+              )
+                outside.push(node.textContent);
+            return { button: !!button, outside };
+          });
+          expect(runNow).toEqual({ button: true, outside: [] });
           await page.close();
         }, 60_000);
       }

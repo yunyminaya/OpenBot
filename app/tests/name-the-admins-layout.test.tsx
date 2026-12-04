@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, BrowserType, Locator, Page } from "playwright-core";
 import { compile } from "tailwindcss";
+import { test } from "./renderer-crash";
 
 /**
  * The admins named on the chat card and on a Bot's Apps row, in a real browser, as a member reads
@@ -163,12 +164,12 @@ async function open(
     reducedMotion: "reduce",
   });
   page.on("pageerror", (error) => console.error(error));
-  const inter = join(packageDir("@fontsource-variable/inter"), "files");
+  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
   await page.route(`${ORIGIN}/**`, (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/name-the-admins.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
-    const font = join(inter, path.split("/").pop() ?? "");
+    const font = join(figtree, path.split("/").pop() ?? "");
     if (path.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     // The fixture answers the API itself; anything that reaches the network has nowhere to go.
@@ -231,6 +232,9 @@ describe.skipIf(!asked)("the admins, named where a member reads them", () => {
             await card
               .getByRole("button", { name: "Request access to Gmail" })
               .click();
+            await card
+              .getByRole("button", { name: "Send request for Gmail" })
+              .click();
             await card.getByText(SENT, { exact: true }).waitFor({
               timeout: 15_000,
             });
@@ -258,6 +262,9 @@ describe.skipIf(!asked)("the admins, named where a member reads them", () => {
 
             await row
               .getByRole("button", { name: "Request access to Gmail" })
+              .click();
+            await row
+              .getByRole("button", { name: "Send request for Gmail" })
               .click();
             await row.getByText(SENT, { exact: true }).waitFor({
               timeout: 15_000,

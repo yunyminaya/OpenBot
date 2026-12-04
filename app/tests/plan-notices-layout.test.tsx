@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, Page } from "playwright-core";
 import { compile } from "tailwindcss";
 import { still } from "./page-still";
+import { test } from "./renderer-crash";
 
 /**
  * Where an organization's plan shows, drawn by a real Chromium with the app's stylesheet: the bar
@@ -156,7 +157,7 @@ async function open(
     reducedMotion: "reduce",
   });
   page.on("pageerror", (error) => console.error(error));
-  const inter = join(packageDir("@fontsource-variable/inter"), "files");
+  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
   await page.route(`${ORIGIN}/**`, (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/")
@@ -172,7 +173,7 @@ async function open(
         contentType: path.endsWith(".webp") ? "image/webp" : "image/png",
         body: asset,
       });
-    const font = join(inter, path.split("/").pop() ?? "");
+    const font = join(figtree, path.split("/").pop() ?? "");
     if (path.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     return route.fulfill({ status: 404 });
@@ -384,8 +385,10 @@ describe.skipIf(!asked)(
             try {
               await shot(page, `dialog-${state.name}-${theme}-${width}`);
               const dialog = page.getByRole("dialog");
+              // The dialog at the end says it in one sentence (#2692), as the suite's
+              // plan-free-trial.test.tsx reads it.
               await expect(dialog.textContent()).resolves.toContain(
-                "Your free trial was 500 Bot runs",
+                "All 500 Bot runs in your free trial are used.",
               );
               const link = dialog.getByRole("link", { name: "Add a card" });
               if (state.admin)

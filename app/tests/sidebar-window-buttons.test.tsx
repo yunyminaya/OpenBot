@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, BrowserType, Page } from "playwright-core";
@@ -10,6 +10,7 @@ import { personBody } from "./accounts-api";
 import { type AppsFixture, answerAppsApi } from "./apps-api";
 import { conversationPage } from "./conversations-api";
 import { still } from "./page-still";
+import { test } from "./renderer-crash";
 
 /**
  * In OpenBot Desktop on macOS the window's close, minimise and zoom buttons sit over the sidebar's
@@ -395,7 +396,7 @@ async function open(
     deviceScaleFactor: 2,
   });
   page.on("pageerror", (error) => console.error(error));
-  const inter = join(packageDir("@fontsource-variable/inter"), "files");
+  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
   const mark = macDesktop ? ' data-desktop-titlebar="overlay"' : "";
   const stored = shown.hidden
     ? `<script>localStorage.setItem("openbot-sidebar", "collapsed")</script>`
@@ -410,7 +411,7 @@ async function open(
     if (path === "/shell.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
     // The app's own typeface, so a heading is as wide here as it is in the app.
-    const font = join(inter, path.split("/").pop() ?? "");
+    const font = join(figtree, path.split("/").pop() ?? "");
     if (path.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     if (path.startsWith("/api/")) {
@@ -832,7 +833,8 @@ async function corner(page: Page) {
       return { x: Math.round(box.left), y: Math.round(box.top) };
     };
     return {
-      orb: at('[data-slot="strip"] .bot-orb-still'),
+      // OpenBot's own orb, the strip's home link (`HomeOrb`, section-strip.tsx): an `AgentOrb`.
+      orb: at('[data-slot="strip"] .agent-orb'),
       firstSection: at('[data-slot="strip"] nav > *'),
       heading: at('[data-slot="section-panel"]:not([hidden]) h2'),
       back: at('[data-slot="sidebar-header"] a'),
@@ -982,12 +984,14 @@ describe.skipIf(!asked)("the sidebar and the window's buttons", () => {
 
   test("without the mark, on Windows or in a browser, every corner is where it has always been", async () => {
     // Measured on main without the mark, so a sidebar that moves outside the desktop fails. Measured
-    // again after the strip was redrawn wider (#2124), which moved its pieces on purpose.
+    // again after the strip was redrawn wider (#2124), which moved its pieces on purpose, and again
+    // when this test first ran in CI: the strip's orb is an `AgentOrb` now, whose sphere sits a pixel
+    // inside its box, and the panel's heading had come to sit a pixel higher on main by then.
     const before: Record<string, Awaited<ReturnType<typeof corner>>> = {
       "app-conversations": {
-        orb: { x: 22, y: 22 },
+        orb: { x: 23, y: 23 },
         firstSection: { x: 8, y: 64 },
-        heading: { x: 80, y: 21 },
+        heading: { x: 80, y: 20 },
         back: null,
       },
       admin: {

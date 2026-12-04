@@ -158,7 +158,10 @@ function serving(options: {
     if (path === botPath(BOT))
       return Response.json({ bot: { id: BOT, name: "Expenses" } });
     if (path === APP_SETUP_PATH) return appSetupResponse();
-    if (method === "GET" && path === botAppPath(BOT, GMAIL))
+    if (
+      (method === "GET" && path === botAppPath(BOT, GMAIL)) ||
+      (method === "POST" && path === `${botAppPath(BOT, GMAIL)}/read`)
+    )
       return botAppResponse(gmail);
     if (method === "GET" && path === botAppsPath(BOT))
       return botAppsResponse([gmail]);
@@ -313,6 +316,9 @@ describe("a member is told who the admins are", () => {
     fireEvent.click(
       await view.findByRole("button", { name: "Request access to Gmail" }),
     );
+    fireEvent.click(
+      await view.findByRole("button", { name: "Send request for Gmail" }),
+    );
     // "Requested" stays its own words, and who it went to is said under it.
     await view.findByText(
       "Sent to Priya Raman, Ines Duarte, Morgan Reyes and 2 more.",
@@ -349,6 +355,11 @@ describe("a member is told who the admins are", () => {
     );
     fireEvent.click(
       within(row).getByRole("button", { name: "Request access to Gmail" }),
+    );
+    fireEvent.click(
+      await within(row).findByRole("button", {
+        name: "Send request for Gmail",
+      }),
     );
     await within(row).findByText(
       "Sent to Priya Raman and kit@northwind.test.",

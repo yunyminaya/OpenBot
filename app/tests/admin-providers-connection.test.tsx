@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, BrowserType, Page, Request } from "playwright-core";
@@ -28,6 +28,7 @@ import {
   overviewResponse,
 } from "./admin-settings-api";
 import { still } from "./page-still";
+import { test } from "./renderer-crash";
 
 /**
  * Admin → AI providers: an admin changes the organization's AI, disconnects it and connects another,
@@ -347,6 +348,8 @@ class FakeServer {
           ],
           choosable: false,
           listed: true,
+          imageModels: [],
+          imageModel: null,
         }),
       };
     if (path === MODEL_CATALOGUE) {
@@ -374,6 +377,18 @@ class FakeServer {
           ],
           choosable: false,
           listed: true,
+          // A Claude plan makes no pictures; an OpenAI key reaches its image model.
+          imageModels: own
+            ? []
+            : [
+                {
+                  id: "gpt-image-2",
+                  label: "GPT Image 2",
+                  vendor: "openai",
+                  edits: true,
+                },
+              ],
+          imageModel: own ? null : "gpt-image-2",
         }),
       };
     }
@@ -559,12 +574,12 @@ async function open(
       return route.fulfill({ contentType: "text/html", body: "" });
     },
   );
-  const inter = join(packageDir("@fontsource-variable/inter"), "files");
+  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
   await page.route(`${ORIGIN}/**`, async (route) => {
     const where = new URL(route.request().url()).pathname;
     if (where === "/screens.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
-    const font = join(inter, where.split("/").pop() ?? "");
+    const font = join(figtree, where.split("/").pop() ?? "");
     if (where.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     if (where.startsWith("/api/")) {
