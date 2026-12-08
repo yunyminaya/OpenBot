@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import {
   getBoundaries,
   replayBoundaries,
@@ -82,7 +82,12 @@ export type RuleLabel = { name: string; description: string };
  * Either way it starts on the Bot's next computer action, so it is not a fault. `starting` is on its
  * way up. `unreachable` is the only one that is something wrong.
  */
-export type ComputerState = "absent" | "starting" | "ready" | "unreachable";
+export type ComputerState =
+  | "absent"
+  | "starting"
+  | "ready"
+  | "unreachable"
+  | "failed";
 
 export type ComputerStatus = {
   botId: string;
@@ -91,13 +96,30 @@ export type ComputerStatus = {
    * then neither starts the computer nor calls it asleep, and waits for a frame.
    */
   state: string;
-  /** Set when `state` is `unreachable`. Written for an admin, so not shown on a screen anybody can open. */
+  /**
+   * Set when `state` is `unreachable`, written for an admin, so not shown on a screen anybody can open. When `state` is
+   * `failed`, why it can't start, written for the person looking at it.
+   */
   reason?: string;
+  /** Set when `state` is `failed`: why, as a code (`crash_loop`, `not_writable`, ...). One this app doesn't know is `start_failed`. */
+  reasonCode?: string;
+  /** Set when `state` is `failed`: whether starting it again may work, which is when the screen offers Try again. */
+  recoverable?: boolean;
+};
+
+/** A computer that tried to start and can't: why, and whether starting it again may work. */
+export type ComputerFailure = {
+  reason?: string;
+  reasonCode?: string;
+  recoverable: boolean;
 };
 
 export const computerKeys = {
   all: ["computers"] as const,
   fleet: () => ["computers", "fleet"] as const,
+  /** One search of the computers (or one Bot's), a page at a time: under `fleet`, so what refreshes it refreshes this. */
+  fleetPages: ({ search = "", botId }: ComputerFleetFilter) =>
+    ["computers", "fleet", { search, botId: botId ?? null }] as const,
   policy: () => ["computers", "policy"] as const,
   dryRun: (candidate: ActionPolicyDraft) =>
     ["computers", "policy", "dry-run", candidate] as const,
@@ -154,31 +176,44 @@ export function computerStatusQueryOptions(botId: string) {
   });
 }
 
+/** One page of the organization's computers, how they are separated, and where the next page starts. */
+export type ComputerFleetPage = ComputerFleet & { nextCursor: string | null };
+
+/** Which of the organization's computers a list asks for: those a search matches, or one Bot's. */
+export type ComputerFleetFilter = { search?: string; botId?: string };
+
 /**
- * Every computer in the organization, and how they are separated.
+ * The organization's computers, a page at a time (the API's 50), in the list's own order: whose
+ * computer it is, then by Bot. With a search, only those whose person (name or address), Bot or
+ * computer holds it; with a Bot, only that Bot's. Both are the server's, so a computer past the
+ * first page is found, and a Bot's own page reads its computers without reading everybody's.
  *
- * The API pages the list; this screen shows all of it, so every page is read, in the list's own
- * order (whose computer it is, then by Bot).
+ * Under `fleet`, so what a stop, reset or update refreshes is every page already read.
  */
-export function computerFleetQueryOptions() {
-  return queryOptions({
-    queryKey: computerKeys.fleet(),
-    queryFn: async ({ signal }): Promise<ComputerFleet> => {
-      const computers: ComputerProfile[] = [];
-      let isolation: ComputerIsolation | undefined;
-      let cursor: string | undefined;
-      do {
-        const page = await listComputers(
-          organizationId(),
-          { limit: 100, ...(cursor ? { cursor } : {}) },
-          { signal, fallback: "The computers could not be listed." },
-        );
-        computers.push(...page.computers);
-        isolation = page.isolation;
-        cursor = page.nextCursor ?? undefined;
-      } while (cursor);
-      return { computers, ...(isolation ? { isolation } : {}) };
+export function computerFleetPagesQueryOptions({
+  search = "",
+  botId,
+}: ComputerFleetFilter = {}) {
+  return infiniteQueryOptions({
+    queryKey: computerKeys.fleetPages({ search, botId }),
+    initialPageParam: "",
+    queryFn: async ({ pageParam, signal }): Promise<ComputerFleetPage> => {
+      const page = await listComputers(
+        organizationId(),
+        {
+          ...(search ? { search } : {}),
+          ...(botId ? { botId } : {}),
+          ...(pageParam ? { cursor: pageParam as string } : {}),
+        },
+        { signal, fallback: "The computers could not be listed." },
+      );
+      return {
+        computers: page.computers,
+        ...(page.isolation ? { isolation: page.isolation } : {}),
+        nextCursor: page.nextCursor,
+      };
     },
+    getNextPageParam: (page: ComputerFleetPage) => page.nextCursor ?? undefined,
   });
 }
 

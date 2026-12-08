@@ -4,13 +4,27 @@ import {
   type GenerativeUITheme,
   standardUI,
 } from "@copilotkit/react-core/v2/generative-ui";
+import { z } from "zod";
 import { SERIES_COLOURS, seriesColour } from "@/components/gallery/palette";
+import {
+  A2UIFilterBar,
+  A2UIKpiCard,
+  A2UISourceNote,
+  FILTER_BAR_DESCRIPTION,
+  filterBarProps,
+  KPI_CARD_DESCRIPTION,
+  kpiCardProps,
+  SOURCE_NOTE_DESCRIPTION,
+  sourceNoteProps,
+} from "./a2ui-bi";
 import {
   A2UIBreakdown,
   BREAKDOWN_DESCRIPTION,
   breakdownProps,
 } from "./a2ui-breakdown";
+import { A2UIChart, CHART_DESCRIPTION, STANDARD_CHART } from "./a2ui-chart";
 import { A2UICode, A2UIMarkdown } from "./a2ui-markdown";
+import { A2UITable, A2UITableCell } from "./a2ui-table";
 import { A2UITextField } from "./a2ui-text-field";
 
 /**
@@ -65,27 +79,74 @@ const STANDARD_CARD = (() => {
  * override replaces only the React component: the model sees the standard `Code` and `Markdown` with
  * their descriptions and props unchanged, so what a Bot already writes keeps drawing.
  *
+ * `Table` and `TableCell` are the standard ones, except that the inline markdown in a text cell is
+ * drawn, links and all, rather than shown as its source; see a2ui-table.tsx. The model sees them
+ * unchanged too.
+ *
  * `TextField` is the standard one, except that a number field writes a number into the data model,
  * so a total a Bot computes from the fields adds rather than joins text; see a2ui-text-field.tsx.
  *
  * `Breakdown` is OpenBot's own: amounts that add up to a total, each editable and in its own colour,
  * with a bar of how the total splits; see a2ui-breakdown.tsx.
+ *
+ * `Chart` takes the standard props, so what a Bot already writes keeps drawing, and is drawn by
+ * OpenBot in the gallery's look, with the standard Chart's display bugs fixed (compact money that
+ * dropped its decimal, bars that did not start at zero, a key in the wrong order); its words add when
+ * to use which shape. See a2ui-chart.tsx.
+ *
+ * `KpiCard`, `FilterBar` and `SourceNote` are OpenBot's business-intelligence components: the
+ * headline figure and its change, worked out from raw numbers; the filters of an answer, always
+ * showing what they are set to; and where its figures came from. See a2ui-bi.tsx.
  */
 export const OPENBOT_UI = createGenerativeUI({
   id: "openbot/ui@1",
-  extends: [standardUI.omit([...OMITTED_STANDARD_COMPONENTS, "Card"])],
+  extends: [standardUI.omit([...OMITTED_STANDARD_COMPONENTS, "Card", "Chart"])],
   overrides: {
     Code: { component: A2UICode },
     Markdown: { component: A2UIMarkdown },
+    Table: { component: A2UITable },
+    TableCell: { component: A2UITableCell },
     TextField: { component: A2UITextField },
   },
   components: {
     Card: { ...STANDARD_CARD, description: CARD_DESCRIPTION },
+    Chart: {
+      ...STANDARD_CHART,
+      component: A2UIChart,
+      description: CHART_DESCRIPTION,
+    },
     Breakdown: {
       description: BREAKDOWN_DESCRIPTION,
       component: A2UIBreakdown,
       props: breakdownProps,
       writable: ["items"],
+    },
+    KpiCard: {
+      description: KPI_CARD_DESCRIPTION,
+      component: A2UIKpiCard,
+      props: kpiCardProps,
+    },
+    FilterBar: {
+      description: FILTER_BAR_DESCRIPTION,
+      component: A2UIFilterBar,
+      props: filterBarProps,
+      events: {
+        onChange: {
+          description:
+            "Sent when the person picks another option of a filter, with the filter's id, the value and label picked, and every filter's value.",
+          parameters: z.object({
+            filter: z.string(),
+            value: z.string(),
+            label: z.string(),
+            filters: z.record(z.string(), z.string()),
+          }),
+        },
+      },
+    },
+    SourceNote: {
+      description: SOURCE_NOTE_DESCRIPTION,
+      component: A2UISourceNote,
+      props: sourceNoteProps,
     },
   },
 });

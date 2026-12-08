@@ -6,6 +6,9 @@ import type {
   AddedConversationMember,
   Attachment,
   AttachmentUpload,
+  AttachmentUploadPart,
+  AttachmentUploadSession,
+  AttachmentUploadStart,
   ConversationActivity,
   ConversationBusy,
   ConversationJoinToken,
@@ -577,7 +580,7 @@ export const getListConversationMessagesUrl = (
 };
 
 /**
- * Return one page of what was said in the conversation, newest first. A group conversation answers its shared transcript, with each Bot's reply and where it stands. Any other conversation answers the caller's own exchange with one of its Bots, named by botId. A reply still being written is empty to everybody but the person whose Bot is writing it. A missing cursor starts at the newest page and nextCursor null ends the list, so a client reads a small newest page first and older messages only when the person scrolls to them. With after, only what was said after that message, so a client that already holds the conversation asks for what is new rather than reading it again. A server from before after answers the newest page as if it were absent.
+ * Return one page of what was said in the conversation, newest first. A group conversation answers its shared transcript, with each Bot's reply and where it stands. Any other conversation answers the caller's own exchange with one of its Bots, named by botId. A reply still being written is empty to everybody but the person whose Bot is writing it. A missing cursor starts at the newest page and nextCursor null ends the list, so a client reads a small newest page first and older messages only when the person scrolls to them. Every message is reachable this way, however long the conversation (a server from before this stopped a group conversation's pages at its newest 200 messages). With after, only what was said after that message, so a client that already holds the conversation asks for what is new rather than reading it again. A server from before after answers the newest page as if it were absent.
  * @summary List the messages in a conversation
  */
 export const listConversationMessages = async (
@@ -603,7 +606,7 @@ export const getSendConversationMessageUrl = (
 };
 
 /**
- * Send the caller's message and have the server run the Bots that answer it, with no window left open. In a group conversation every Bot answers in turn, or only the ones the message names, or the one given as botId. In any other conversation botId says which of its Bots answers. The message's id is the caller's own, so the same id sent again is the same message, not a second one.
+ * Send the caller's message and have the server run the Bots that answer it, with no window left open. In a group conversation every Bot answers in turn, or only the ones the message names, or the one given as botId. In any other conversation botId says which of its Bots answers. The message's id is the caller's own, so the same id sent again is the same message, not a second one. Where getDeployment says attachmentsSentWithMessage, the files the caller holds for their next message in the conversation (uploadConversationAttachment, or an upload in parts, sent with no uploadGroup) go with this message to every Bot that answers it, up to 8, in the order they were uploaded. A file sent with an uploadGroup belongs to the message that group names and stays held.
  * @summary Send a message for the server to answer
  */
 export const sendConversationMessage = async (
@@ -885,6 +888,162 @@ export const stopConversationRun = async (
 ): Promise<ConversationRunResponse> => {
   return apiRequest<ConversationRunResponse>(
     getStopConversationRunUrl(organizationId, conversationId, runId),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getCreateAttachmentUploadUrl = (
+  organizationId: string,
+  conversationId: string,
+) => {
+  return `/api/v2/organizations/${encodeURIComponent(String(organizationId))}/conversations/${encodeURIComponent(String(conversationId))}/attachment-uploads`;
+};
+
+/**
+ * Start an upload of one file to send with the caller's next message in the conversation, sent in parts so that no one request has to carry the whole file. Send each part with uploadAttachmentPart, in any order, then completeAttachmentUpload. The answer says how large each part is (partBytes) and how many there are; every part is exactly partBytes except the last, which holds what is left. An upload not completed by expiresAt is removed with its parts. A file larger than the largest the deployment takes (its attachmentLimits) is refused here (422), before any part is sent. The file is checked when the upload is completed, as uploadConversationAttachment checks it. Offered where the deployment's attachmentUploadsInParts is true.
+ * @summary Start uploading a file in parts
+ */
+export const createAttachmentUpload = async (
+  organizationId: string,
+  conversationId: string,
+  attachmentUploadStart: AttachmentUploadStart,
+  options?: Parameters<typeof apiRequest>[1],
+): Promise<AttachmentUploadSession> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return apiRequest<AttachmentUploadSession>(
+    getCreateAttachmentUploadUrl(organizationId, conversationId),
+    {
+      ...options,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getHeaders(options?.headers),
+      },
+      body: JSON.stringify(attachmentUploadStart),
+    },
+  );
+};
+
+export const getCancelAttachmentUploadUrl = (
+  organizationId: string,
+  uploadId: string,
+) => {
+  return `/api/v2/organizations/${encodeURIComponent(String(organizationId))}/attachment-uploads/${encodeURIComponent(String(uploadId))}`;
+};
+
+/**
+ * Stop an upload the caller started and has not completed, and remove the parts already sent. Stopping one that is already stopped answers 204 again. A completed upload is a file now; remove it with deleteAttachment.
+ * @summary Stop an upload
+ */
+export const cancelAttachmentUpload = async (
+  organizationId: string,
+  uploadId: string,
+  options?: Parameters<typeof apiRequest>[1],
+): Promise<void> => {
+  return apiRequest<void>(
+    getCancelAttachmentUploadUrl(organizationId, uploadId),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+};
+
+export const getUploadAttachmentPartUrl = (
+  organizationId: string,
+  uploadId: string,
+  partNumber: number,
+) => {
+  return `/api/v2/organizations/${encodeURIComponent(String(organizationId))}/attachment-uploads/${encodeURIComponent(String(uploadId))}/parts/${encodeURIComponent(String(partNumber))}`;
+};
+
+/**
+ * Send one part of an upload started with createAttachmentUpload, as its bytes. Every part is exactly the upload's partBytes except the last, which holds what is left; a part of any other size is refused. Parts go in any order. Sending a part again replaces it, so after a dropped connection an app sends the part again, with the same Idempotency-Key.
+ * @summary Send one part of a file
+ */
+export const uploadAttachmentPart = async (
+  organizationId: string,
+  uploadId: string,
+  partNumber: number,
+  uploadAttachmentPartBody: Blob,
+  options?: Parameters<typeof apiRequest>[1],
+): Promise<AttachmentUploadPart> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return apiRequest<AttachmentUploadPart>(
+    getUploadAttachmentPartUrl(organizationId, uploadId, partNumber),
+    {
+      ...options,
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/octet-stream",
+        ...getHeaders(options?.headers),
+      },
+      body: uploadAttachmentPartBody,
+    },
+  );
+};
+
+export const getCompleteAttachmentUploadUrl = (
+  organizationId: string,
+  uploadId: string,
+) => {
+  return `/api/v2/organizations/${encodeURIComponent(String(organizationId))}/attachment-uploads/${encodeURIComponent(String(uploadId))}/complete`;
+};
+
+/**
+ * Put an upload's parts together into one file, held for the caller's next message in the conversation exactly as uploadConversationAttachment holds one, and refused for the same reasons. A part that has not arrived is refused (409, naming it); send it and complete again. Completing an upload that was already completed answers the same file again. A refusal for the file itself (its type or its size) ends the upload and removes its parts.
+ * @summary Finish an upload
+ */
+export const completeAttachmentUpload = async (
+  organizationId: string,
+  uploadId: string,
+  options?: Parameters<typeof apiRequest>[1],
+): Promise<Attachment> => {
+  return apiRequest<Attachment>(
+    getCompleteAttachmentUploadUrl(organizationId, uploadId),
     {
       ...options,
       method: "POST",
